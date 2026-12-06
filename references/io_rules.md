@@ -16,6 +16,13 @@ and a control system:
 | system | system | none (software link, e.g. a cascade) |
 
 - Lines with `signal_type: software` are skipped: they live inside the control system.
+- **One wire per device.** A transmitter drawn to two soft functions in the same
+  system (say `FIR` and `FAL`) is one physical input, so it counts once.
+- **Drives count as field.** A VFD bubble is often drawn as panel-mounted, but the
+  drive sits in the motor circuit (MCC or panel), not in the control system. The
+  control system's speed reference to it is an AO.
+- **Panel hand switches are hardwired.** A hand switch on a main or local panel
+  wired straight to equipment is not control-system I/O (Needs Review, info).
 - Valves, equipment and pipes count as field.
 - If either end has location `unknown`, the line goes to **Needs Review** and is not counted.
 - Panel locations (`main_panel`, `local_panel`, `behind_panel`) are counted as their
@@ -26,7 +33,7 @@ and a control system:
 | Field end | I/O |
 |---|---|
 | role `transmitter` (…T) | AI |
-| role `element` wired straight to the system (RTD, thermocouple) | AI |
+| role `element` wired straight to the system (RTD, thermocouple) | AI, plus a Needs Review row: some elements (leak or moisture probes) are on/off (DI) |
 | role `switch` or `hand_switch` (…S, ZSO/ZSC, HS) | DI |
 | signal purpose `status` | DI |
 | anything else | `?` → Needs Review |
@@ -41,7 +48,8 @@ The script follows the signal through relays (FY, XY…) to the final element:
 | `on_off_valve`, `solenoid_valve`, `motor_operated_valve` | DO |
 | a drive (tag starting VFD, VSD or ASD), or equipment with a VFD driver, purpose `control` | AO (speed reference) |
 | equipment, from a speed controller (SIC/SC), purpose `control` | AO (speed reference) |
-| equipment with no drive, from any other controller, purpose `control` | DO (start/stop) **and** a Needs Review row |
+| equipment with no drive, from a controller on an analog variable (F, L, P, T…), purpose `control` | DO (start/stop) **and** a Needs Review row |
+| equipment with no drive, from an on/off controller (`YC`, `HC`…), purpose `control` | DO |
 | equipment, any other case (start/stop, trip) | DO |
 | no final element, purpose `trip` | DO |
 | anything else | `?` → Needs Review |
@@ -75,6 +83,11 @@ Needs Review.
 - Tag that doesn't parse as ISA-5.1 (role `other`).
 - Hardwired field-to-field trip (info): confirm whether the DCS/SIS also needs a DI.
 - Every `error` and `warning` from pid-to-kg's own QA.
+- Status points in the control system (`YI`, `YA`, `ZA`…) with no signal line drawn
+  (info): they usually come from a motor starter or vendor panel as a DI that the
+  P&ID doesn't draw.
+- Solenoid, on/off or control valves with no signal line drawn (info): check whether
+  a vendor package controls them or they need an output.
 
 ## Known limits
 

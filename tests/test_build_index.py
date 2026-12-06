@@ -120,3 +120,27 @@ def test_read_tag_handles_real_world_numbering():
     assert build_index.read_tag("LDAH-100.124")[1] == "differential level"
     assert build_index.read_tag("ZSC-040101")[2] == "switch"
     assert build_index.read_tag("VFD-040121") is None
+
+
+def test_one_wire_per_transmitter_even_with_two_soft_functions(tmp_path):
+    summary, wb = run(tmp_path)
+    points = [r for r in wb["IO Summary"].iter_rows(values_only=True) if r[0] == "LT-040101"]
+    assert len(points) == 1 and "LAL-040101" in points[0][6]
+
+
+def test_drive_in_a_panel_still_gets_its_speed_reference(tmp_path):
+    _, wb = run(tmp_path)
+    assert index_row(wb, "VFD-040121")["I/O type"] == "AO"
+
+
+def test_panel_hand_switch_is_hardwired_not_io(tmp_path):
+    summary, wb = run(tmp_path)
+    assert "MAIN_PANEL DO" not in summary["io"]
+    reasons = [r[2] for r in wb["Needs Review"].iter_rows(min_row=2, values_only=True) if r[0] == "HS-040111"]
+    assert reasons and "hardwired" in reasons[0]
+
+
+def test_status_point_without_a_line_is_hinted(tmp_path):
+    _, wb = run(tmp_path)
+    reasons = [r[2] for r in wb["Needs Review"].iter_rows(min_row=2, values_only=True) if r[0] == "YI-040111A"]
+    assert reasons and "motor starter" in reasons[0]

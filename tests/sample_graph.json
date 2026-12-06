@@ -1287,7 +1287,7 @@
    ],
    "confidence": 0.9,
    "attributes": {
-    "location": "field",
+    "location": "main_panel",
     "role": "other",
     "loop_key": "VFD-040121"
    },
@@ -1410,6 +1410,96 @@
     "location": "dcs",
     "role": "other",
     "loop_key": "LCH-001"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "bbox": [
+      0.1,
+      0.1,
+      0.2,
+      0.2
+     ],
+     "source": "vision"
+    }
+   ]
+  },
+  {
+   "id": "LAL-040101",
+   "type": "Instrument",
+   "label": "LAL-040101",
+   "tag": "LAL-040101",
+   "kind": "other",
+   "name": null,
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "dcs",
+    "role": "other",
+    "loop_key": "LAL-040101"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "bbox": [
+      0.1,
+      0.1,
+      0.2,
+      0.2
+     ],
+     "source": "vision"
+    }
+   ]
+  },
+  {
+   "id": "HS-040111",
+   "type": "Instrument",
+   "label": "HS-040111",
+   "tag": "HS-040111",
+   "kind": "other",
+   "name": null,
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "main_panel",
+    "role": "other",
+    "loop_key": "HS-040111"
+   },
+   "provenance": [
+    {
+     "sheet": "SHEET:PID-200",
+     "page": 2,
+     "bbox": [
+      0.1,
+      0.1,
+      0.2,
+      0.2
+     ],
+     "source": "vision"
+    }
+   ]
+  },
+  {
+   "id": "YI-040111A",
+   "type": "Instrument",
+   "label": "YI-040111A",
+   "tag": "YI-040111A",
+   "kind": "other",
+   "name": null,
+   "sheets": [
+    "SHEET:PID-200"
+   ],
+   "confidence": 0.9,
+   "attributes": {
+    "location": "dcs",
+    "role": "other",
+    "loop_key": "YI-040111A"
    },
    "provenance": [
     {
@@ -1624,6 +1714,32 @@
   },
   {
    "id": "E00009",
+   "source": "LT-040101",
+   "target": "LAL-040101",
+   "type": "SIGNAL_TO",
+   "confidence": 0.95,
+   "derived": false,
+   "sheet": "SHEET:PID-200",
+   "attributes": {
+    "signal_type": "electrical",
+    "purpose": "alarm"
+   }
+  },
+  {
+   "id": "E00010",
+   "source": "HS-040111",
+   "target": "B-040121",
+   "type": "SIGNAL_TO",
+   "confidence": 0.95,
+   "derived": false,
+   "sheet": "SHEET:PID-200",
+   "attributes": {
+    "signal_type": "electrical",
+    "purpose": "control"
+   }
+  },
+  {
+   "id": "E00011",
    "source": "TK-100",
    "target": "P01.L1.1",
    "type": "FLOWS_TO",
@@ -1633,7 +1749,7 @@
    "attributes": {}
   },
   {
-   "id": "E00010",
+   "id": "E00012",
    "source": "P01.L1.1",
    "target": "P01.V1",
    "type": "FLOWS_TO",
@@ -1643,7 +1759,7 @@
    "attributes": {}
   },
   {
-   "id": "E00011",
+   "id": "E00013",
    "source": "P01.V1",
    "target": "P01.L1.2",
    "type": "FLOWS_TO",
@@ -1653,7 +1769,7 @@
    "attributes": {}
   },
   {
-   "id": "E00012",
+   "id": "E00014",
    "source": "P01.L1.2",
    "target": "P-101",
    "type": "FLOWS_TO",
@@ -1663,7 +1779,7 @@
    "attributes": {}
   },
   {
-   "id": "E00013",
+   "id": "E00015",
    "source": "P-101",
    "target": "P01.L2.1",
    "type": "FLOWS_TO",
@@ -1673,7 +1789,7 @@
    "attributes": {}
   },
   {
-   "id": "E00014",
+   "id": "E00016",
    "source": "P01.L2.1",
    "target": "P01.V2",
    "type": "FLOWS_TO",
@@ -1683,7 +1799,7 @@
    "attributes": {}
   },
   {
-   "id": "E00015",
+   "id": "E00017",
    "source": "P01.V2",
    "target": "P01.L2.2",
    "type": "FLOWS_TO",
@@ -1693,7 +1809,7 @@
    "attributes": {}
   },
   {
-   "id": "E00016",
+   "id": "E00018",
    "source": "P01.L2.2",
    "target": "FT-101",
    "type": "FLOWS_TO",
@@ -1703,7 +1819,7 @@
    "attributes": {}
   },
   {
-   "id": "E00017",
+   "id": "E00019",
    "source": "FT-101",
    "target": "P01.L2.3",
    "type": "FLOWS_TO",
@@ -1713,7 +1829,7 @@
    "attributes": {}
   },
   {
-   "id": "E00018",
+   "id": "E00020",
    "source": "P01.L2.3",
    "target": "FV-101",
    "type": "FLOWS_TO",
@@ -1723,7 +1839,7 @@
    "attributes": {}
   },
   {
-   "id": "E00019",
+   "id": "E00021",
    "source": "FV-101",
    "target": "P01.L2.4",
    "type": "FLOWS_TO",
@@ -1733,7 +1849,7 @@
    "attributes": {}
   },
   {
-   "id": "E00020",
+   "id": "E00022",
    "source": "P01.L2.4",
    "target": "P02.L1.1",
    "type": "FLOWS_TO",
@@ -1745,7 +1861,7 @@
    }
   },
   {
-   "id": "E00021",
+   "id": "E00023",
    "source": "P02.L1.1",
    "target": "TK-200",
    "type": "FLOWS_TO",
@@ -1755,7 +1871,7 @@
    "attributes": {}
   },
   {
-   "id": "E00022",
+   "id": "E00024",
    "source": "TK-200",
    "target": "P02.L1.2",
    "type": "FLOWS_TO",
@@ -1765,7 +1881,7 @@
    "attributes": {}
   },
   {
-   "id": "E00023",
+   "id": "E00025",
    "source": "P02.L1.2",
    "target": "XV-201",
    "type": "FLOWS_TO",
@@ -1775,7 +1891,7 @@
    "attributes": {}
   },
   {
-   "id": "E00024",
+   "id": "E00026",
    "source": "TK-100",
    "target": "P-101",
    "type": "FEEDS",
@@ -1789,7 +1905,7 @@
    }
   },
   {
-   "id": "E00025",
+   "id": "E00027",
    "source": "P-101",
    "target": "TK-200",
    "type": "FEEDS",
@@ -1803,7 +1919,7 @@
    }
   },
   {
-   "id": "E00026",
+   "id": "E00028",
    "source": "LT-200",
    "target": "TK-100",
    "type": "MEASURES",
@@ -1813,7 +1929,7 @@
    "attributes": {}
   },
   {
-   "id": "E00027",
+   "id": "E00029",
    "source": "LSLL-201",
    "target": "TK-100",
    "type": "MEASURES",
@@ -1823,7 +1939,7 @@
    "attributes": {}
   },
   {
-   "id": "E00028",
+   "id": "E00030",
    "source": "PI-102",
    "target": "P01.L2.2",
    "type": "MEASURES",
@@ -1833,7 +1949,7 @@
    "attributes": {}
   },
   {
-   "id": "E00029",
+   "id": "E00031",
    "source": "FT-101",
    "target": "P01.L2.2",
    "type": "MEASURES",
@@ -1843,7 +1959,7 @@
    "attributes": {}
   },
   {
-   "id": "E00030",
+   "id": "E00032",
    "source": "TI-210",
    "target": "TK-200",
    "type": "MEASURES",
@@ -1853,7 +1969,7 @@
    "attributes": {}
   },
   {
-   "id": "E00031",
+   "id": "E00033",
    "source": "ZSC-201",
    "target": "XV-201",
    "type": "MEASURES",
@@ -1863,7 +1979,7 @@
    "attributes": {}
   },
   {
-   "id": "E00032",
+   "id": "E00034",
    "source": "LSHH-202",
    "target": "TK-200",
    "type": "MEASURES",
@@ -1873,7 +1989,7 @@
    "attributes": {}
   },
   {
-   "id": "E00033",
+   "id": "E00035",
    "source": "PT-205",
    "target": "TK-200",
    "type": "MEASURES",
@@ -1883,7 +1999,7 @@
    "attributes": {}
   },
   {
-   "id": "E00034",
+   "id": "E00036",
    "source": "TE-206",
    "target": "TK-200",
    "type": "MEASURES",
@@ -1893,7 +2009,7 @@
    "attributes": {}
   },
   {
-   "id": "E00035",
+   "id": "E00037",
    "source": "LT-200",
    "target": "LIC-200",
    "type": "SIGNAL_TO",
@@ -1906,7 +2022,7 @@
    }
   },
   {
-   "id": "E00036",
+   "id": "E00038",
    "source": "LIC-200",
    "target": "FIC-101",
    "type": "SIGNAL_TO",
@@ -1919,7 +2035,7 @@
    }
   },
   {
-   "id": "E00037",
+   "id": "E00039",
    "source": "FT-101",
    "target": "FIC-101",
    "type": "SIGNAL_TO",
@@ -1932,7 +2048,7 @@
    }
   },
   {
-   "id": "E00038",
+   "id": "E00040",
    "source": "FIC-101",
    "target": "FY-101",
    "type": "SIGNAL_TO",
@@ -1945,7 +2061,7 @@
    }
   },
   {
-   "id": "E00039",
+   "id": "E00041",
    "source": "FY-101",
    "target": "FV-101",
    "type": "SIGNAL_TO",
@@ -1958,7 +2074,7 @@
    }
   },
   {
-   "id": "E00040",
+   "id": "E00042",
    "source": "SIC-101",
    "target": "P-101",
    "type": "SIGNAL_TO",
@@ -1971,7 +2087,7 @@
    }
   },
   {
-   "id": "E00041",
+   "id": "E00043",
    "source": "LSLL-201",
    "target": "P-101",
    "type": "SIGNAL_TO",
@@ -1984,7 +2100,7 @@
    }
   },
   {
-   "id": "E00042",
+   "id": "E00044",
    "source": "HS-201",
    "target": "XY-201",
    "type": "SIGNAL_TO",
@@ -1997,7 +2113,7 @@
    }
   },
   {
-   "id": "E00043",
+   "id": "E00045",
    "source": "XY-201",
    "target": "XV-201",
    "type": "SIGNAL_TO",
@@ -2010,7 +2126,7 @@
    }
   },
   {
-   "id": "E00044",
+   "id": "E00046",
    "source": "ZSC-201",
    "target": "ZI-201",
    "type": "SIGNAL_TO",
@@ -2023,7 +2139,7 @@
    }
   },
   {
-   "id": "E00045",
+   "id": "E00047",
    "source": "LSHH-202",
    "target": "LAHH-202",
    "type": "SIGNAL_TO",
@@ -2036,7 +2152,7 @@
    }
   },
   {
-   "id": "E00046",
+   "id": "E00048",
    "source": "TE-206",
    "target": "TT-206",
    "type": "SIGNAL_TO",
@@ -2049,7 +2165,7 @@
    }
   },
   {
-   "id": "E00047",
+   "id": "E00049",
    "source": "TT-206",
    "target": "LIC-200",
    "type": "SIGNAL_TO",
@@ -2062,7 +2178,7 @@
    }
   },
   {
-   "id": "E00048",
+   "id": "E00050",
    "source": "FIC-101",
    "target": "FV-101",
    "type": "ACTUATES",
@@ -2076,7 +2192,7 @@
    }
   },
   {
-   "id": "E00049",
+   "id": "E00051",
    "source": "SIC-101",
    "target": "P-101",
    "type": "ACTUATES",
@@ -2086,7 +2202,7 @@
    "attributes": {}
   },
   {
-   "id": "E00050",
+   "id": "E00052",
    "source": "HS-201",
    "target": "XV-201",
    "type": "ACTUATES",
@@ -2100,7 +2216,7 @@
    }
   },
   {
-   "id": "E00051",
+   "id": "E00053",
    "source": "LT-200",
    "target": "LOOP:L-200",
    "type": "MEMBER_OF",
@@ -2112,7 +2228,7 @@
    }
   },
   {
-   "id": "E00052",
+   "id": "E00054",
    "source": "LIC-200",
    "target": "LOOP:L-200",
    "type": "MEMBER_OF",
@@ -2124,7 +2240,7 @@
    }
   },
   {
-   "id": "E00053",
+   "id": "E00055",
    "source": "FT-101",
    "target": "LOOP:F-101",
    "type": "MEMBER_OF",
@@ -2136,7 +2252,7 @@
    }
   },
   {
-   "id": "E00054",
+   "id": "E00056",
    "source": "FIC-101",
    "target": "LOOP:F-101",
    "type": "MEMBER_OF",
@@ -2148,7 +2264,7 @@
    }
   },
   {
-   "id": "E00055",
+   "id": "E00057",
    "source": "FY-101",
    "target": "LOOP:F-101",
    "type": "MEMBER_OF",
@@ -2160,7 +2276,7 @@
    }
   },
   {
-   "id": "E00056",
+   "id": "E00058",
    "source": "FV-101",
    "target": "LOOP:F-101",
    "type": "MEMBER_OF",
@@ -2172,7 +2288,7 @@
    }
   },
   {
-   "id": "E00057",
+   "id": "E00059",
    "source": "SIC-101",
    "target": "LOOP:S-101",
    "type": "MEMBER_OF",
@@ -2184,7 +2300,7 @@
    }
   },
   {
-   "id": "E00058",
+   "id": "E00060",
    "source": "HS-201",
    "target": "LOOP:X-201",
    "type": "MEMBER_OF",
@@ -2196,7 +2312,7 @@
    }
   },
   {
-   "id": "E00059",
+   "id": "E00061",
    "source": "XY-201",
    "target": "LOOP:X-201",
    "type": "MEMBER_OF",
@@ -2208,7 +2324,7 @@
    }
   },
   {
-   "id": "E00060",
+   "id": "E00062",
    "source": "XV-201",
    "target": "LOOP:X-201",
    "type": "MEMBER_OF",
@@ -2220,7 +2336,7 @@
    }
   },
   {
-   "id": "E00061",
+   "id": "E00063",
    "source": "LOOP:L-200",
    "target": "LOOP:F-101",
    "type": "CASCADES_TO",

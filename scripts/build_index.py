@@ -46,6 +46,8 @@ DISCRETE_FINALS = {"on_off_valve", "solenoid_valve", "motor_operated_valve"}
 INPUT_ANALOG_ROLES = {"transmitter", "element"}
 INPUT_DISCRETE_ROLES = {"switch", "hand_switch"}
 LOCAL_ONLY_ROLES = {"gauge", "indicator", "recorder", "totalizer", "alarm"}
+PANEL_LOCATIONS = {"main_panel", "local_panel", "behind_panel"}
+DISCRETE_VARIABLES = set("HKXYZ")   # hand, time, unclassified, event/state, position: on/off by nature
 DRIVE_PREFIXES = ("VFD", "VSD", "ASD")   # drives drawn as tagged bubbles, e.g. VFD-040121
 LOW_CONFIDENCE = 0.7
 
@@ -119,6 +121,8 @@ class Graph:
     def location(self, nid: str) -> str:
         n = self.nodes[nid]
         if n["type"] == "Instrument":
+            if self.is_drive(nid):
+                return "field"  # a VFD sits in the motor circuit (MCC/panel), not in the control system
             return (self.attr(nid, "location") or "unknown").lower()
         return "field"  # valves, equipment and pipes live in the field
 
@@ -237,7 +241,12 @@ def classify_points(g: Graph):
             continue
         if la in FIELD_LOCATIONS and lb in SYSTEM_LOCATIONS:          # input
             role = g.role(a)
-            if role in INPUT_ANALOG_ROLES:
+            if role == "element":
+                io = "AI"
+                review.append(row_review(g, a, "check",
+                                         f"primary element {g.label(a)} is wired straight to {lb.upper()}; counted as AI "
+                                         "(RTD/thermocouple). Some elements, such as leak or moisture probes, give an on/off signal (DI)"))
+            elif role in INPUT_ANALOG_ROLES:
                 io = "AI"
             elif role in INPUT_DISCRETE_ROLES or purpose == "status":
                 io = "DI"
@@ -245,6 +254,10 @@ def classify_points(g: Graph):
                 io = None
             points.append(dict(field=a, system=lb.upper(), io=io, direction="in", signal=stype, purpose=purpose,
                                path=f"{g.label(a)} → {g.label(b)}", finals=[]))
+        elif la in PANEL_LOCATIONS and g.role(a) == "hand_switch" and lb in FIELD_LOCATIONS:
+            review.append(row_review(g, a, "info",
+                                     f"panel hand switch {g.label(a)} → {g.label(b)} is hardwired control, not counted as "
+                                     "control-system I/O; its position may still need a DI (e.g. a 'remote' status)"))
         elif la in SYSTEM_LOCATIONS and lb in FIELD_LOCATIONS:        # output
             node = g.nodes[b]
             if node["type"] in ("Component", "Equipment"):
@@ -267,7 +280,8 @@ def classify_points(g: Graph):
                     io = "AO"  # speed reference to a drive
                 else:
                     io = "DO"  # start/stop or trip
-                    if purpose == "control" and g.role(a) == "controller":
+                    if (purpose == "control" and g.role(a) == "controller"
+                            and g.letters(a)[:1] not in DISCRETE_VARIABLES):
                         review.append(row_review(g, a, "check",
                                                  f"controller output {g.label(a)} → {g.label(b)} goes to equipment with no "
                                                  "drive drawn; counted as DO (start/stop). Check whether it is a speed reference (AO)"))
@@ -280,11 +294,38 @@ def classify_points(g: Graph):
         elif la in FIELD_LOCATIONS and lb in FIELD_LOCATIONS and purpose == "trip":
             review.append(row_review(g, a, "info",
                                      f"hardwired trip {g.label(a)} → {g.label(b)} with no control-system I/O drawn; "
-                                     "confirm whether a DI to the DCS/SIS is also needed"))
+                                     "confirm whether the control system also needs a DI"))
+    # A transmitter drawn to two soft functions (FIR and FAL, say) is still one wire.
+    merged = {}
+    for p in points:
+        key = (p["field"], p["system"], p["io"], p["direction"],
+               p["path"].split(" → ")[0] if p["direction"] == "out" else None)
+        if key in merged:
+            m = merged[key]
+            m["path"] += " + " + p["path"].split(" → ", 1)[1]
+            m["purpose"] = ", ".join(sorted(set(m["purpose"].split(", ")) | {p["purpose"]}))
+        else:
+            merged[key] = dict(p)
+    points = list(merged.values())
+
     for p in points:
         if p["io"] is None:
             review.append(row_review(g, p["field"], "check",
                                      f"signal {p['path']} crosses into {p['system']} but the I/O type isn't clear"))
+
+    # Hints for I/O that is implied but not drawn as a line
+    has_signal_in = {e["target"] for e in g.data["edges"] if e["type"] in ("SIGNAL_TO", "ACTUATES")}
+    for nid, n in g.nodes.items():
+        if n["type"] == "Instrument" and g.location(nid) in SYSTEM_LOCATIONS - PANEL_LOCATIONS \
+                and g.letters(nid)[:1] in ("Y", "Z") and g.role(nid) in ("indicator", "alarm") \
+                and nid not in has_signal_in:
+            review.append(row_review(g, nid, "info",
+                                     f"{g.location(nid).upper()} status point with no signal line drawn; it probably comes "
+                                     "from a motor starter or vendor panel as a DI. Confirm and add it to the I/O list"))
+        if n["type"] == "Component" and (n.get("kind") in ANALOG_FINALS | DISCRETE_FINALS) and nid not in has_signal_in:
+            review.append(row_review(g, nid, "info",
+                                     f"{n.get('kind', 'valve').replace('_', ' ')} '{n.get('name') or n['label']}' has no "
+                                     "signal line drawn; check whether a vendor package controls it or it needs an output"))
     return points, review
 
 
@@ -325,10 +366,14 @@ def index_rows(g: Graph, points: list[dict], review: list[dict]):
         elif nid in via_final:
             io = "via " + ", ".join(sorted({f"{g.label(p['field'])} ({p['io'] or '?'})" for p in via_final[nid]}))
             system = ", ".join(sorted({p["system"] for p in via_final[nid]}))
+        elif loc in PANEL_LOCATIONS:
+            io, system = "panel, hardwired", loc.upper()
         elif loc in SYSTEM_LOCATIONS:
             io, system = f"soft ({loc.upper()})", loc.upper()
         elif role in LOCAL_ONLY_ROLES:
             io, system = "local only", ""
+        elif any((e.get("attributes") or {}).get("purpose") == "trip" for e in g.edges_out(nid, "SIGNAL_TO")):
+            io, system = "hardwired trip", ""
         elif role == "element" and g.edges_out(nid, "SIGNAL_TO"):
             io, system = "via transmitter", ""
         else:
