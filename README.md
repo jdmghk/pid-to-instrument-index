@@ -16,6 +16,7 @@ The workbook has four tabs:
 | IO Summary | AI / AO / DI / DO counts per control system, plus the list of I/O points |
 | Loop List | Every control and interlock loop with sensors, controllers, relays and final elements |
 | Needs Review | Everything the rules couldn't classify, with the page and region to check |
+| Drawn vs Inferred | Only when `io_boxes.json` exists: the I/O boxes drawn on each page against what the graph implied |
 
 > **This is a draft for an engineer to review, not a finished deliverable.**
 > It counts only what is drawn on the P&IDs.
@@ -35,6 +36,13 @@ Or directly:
 ```bash
 python scripts/build_index.py work/pahala/kg --spare 0.2
 ```
+
+## Drawn I/O boxes
+
+Some drawing sets draw every I/O point as a small AI/AO/DI/DO box. pid-to-kg doesn't
+capture those, so the skill has an extra step: the agent lists the boxes in
+`work/<plant>/io_boxes.json` ([references/io_boxes.md](references/io_boxes.md)), and
+the script counts them on those pages instead of inferring.
 
 ## How I/O is counted
 

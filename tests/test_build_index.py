@@ -80,7 +80,8 @@ def test_review_catches_problems(tmp_path):
 def test_spare_rounds_up_per_type(tmp_path):
     _, wb = run(tmp_path, spare=0.2)
     rows = list(wb["IO Summary"].iter_rows(values_only=True))
-    assert rows[1][0] == "DCS" and rows[1][-1] == 15   # 4 + 4 + 4 + 3
+    col = [i for i, h in enumerate(rows[0]) if h and str(h).startswith("Total +")][0]
+    assert rows[1][0] == "DCS" and rows[1][col] == 15   # 4 + 4 + 4 + 3
 
 
 def test_sample_is_valid_shape():
@@ -144,3 +145,22 @@ def test_status_point_without_a_line_is_hinted(tmp_path):
     _, wb = run(tmp_path)
     reasons = [r[2] for r in wb["Needs Review"].iter_rows(min_row=2, values_only=True) if r[0] == "YI-040111A"]
     assert reasons and "motor starter" in reasons[0]
+
+
+def test_drawn_boxes_replace_inference_on_their_page(tmp_path):
+    boxes = tmp_path / "io_boxes.json"
+    boxes.write_text(json.dumps({"pages": [{"page": 2, "boxes_drawn": True, "boxes": [
+        {"io": "AI", "tag": "LIR-040101", "device": "LT-040101", "system": "DCS", "description": "Level"},
+        {"io": "DI", "tag": "YI-040111A", "device": "", "system": "DCS", "description": "Mixer running"},
+        {"io": "AO", "tag": "FIC-040121", "device": "VFD-040121", "system": "DCS", "description": "Pump speed", "count": 2},
+    ]}]}))
+    out = tmp_path / "index.xlsx"
+    summary = build_index.build(SAMPLE, out, 0.0, boxes)
+    wb = load_workbook(out)
+    assert summary["pages_using_drawn_boxes"] == [2]
+    # page 1 keeps its inferred points; page 2 now counts only the drawn boxes
+    assert summary["io"]["DCS AO"] == 2 + 2          # FY-101 and P-101 on page 1, plus 2 drawn (typical x2)
+    detail = [r for r in wb["Drawn vs Inferred"].iter_rows(values_only=True)]
+    statuses = {(r[2], r[7]) for r in detail if r and r[7]}
+    assert ("YI-040111A", "drawn only (graph missed it)") in statuses
+    assert ("LIR-040101", "also inferred") in statuses

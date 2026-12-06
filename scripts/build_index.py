@@ -450,10 +450,84 @@ def write_sheet(ws, headers: list[str], rows: list[list], widths: list[int], hig
     ws.auto_filter.ref = ws.dimensions
 
 
-def build(graph_path: Path, out: Path, spare: float) -> dict:
+# ---------------------------------------------------------------- drawn I/O boxes
+IO_TYPES = ("AI", "AO", "DI", "DO")
+
+
+def load_io_boxes(path: Path) -> dict:
+    """io_boxes.json: {"pages": [{"page": 10, "boxes_drawn": true, "boxes": [...]}, ...]}"""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {int(pg["page"]): pg for pg in data.get("pages", [])}
+
+
+def _tags_in(path: str) -> set:
+    return {t.strip().upper() for t in re.split(r" → | \+ | ← ", path or "") if t.strip()}
+
+
+def apply_io_boxes(g: Graph, inferred: list, boxes_by_page: dict):
+    """On pages where the designer drew I/O boxes, the boxes are the count; other pages keep inferred points.
+
+    Returns (points, comparison_rows, detail_rows)."""
+    drawn_pages = {pg for pg, d in boxes_by_page.items() if d.get("boxes_drawn", True) and d.get("boxes")}
+    label_to_id = {}
+    for nid, n in g.nodes.items():
+        for key in (n.get("tag"), n.get("label")):
+            if key:
+                label_to_id.setdefault(key.upper(), nid)
+
+    kept, replaced = [], []
+    for p in inferred:
+        p.update(page=g.first_page(p["field"]), source="inferred", count=1)
+        (replaced if p["page"] in drawn_pages else kept).append(p)
+
+    drawn = []
+    for page in sorted(drawn_pages):
+        for b in boxes_by_page[page]["boxes"]:
+            io = str(b.get("io", "?")).upper()
+            tag, device = (b.get("tag") or "").strip(), (b.get("device") or "").strip()
+            drawn.append(dict(
+                field=label_to_id.get(device.upper()) or label_to_id.get(tag.upper()),
+                label=device or tag or "(untagged)", tag=tag, device=device,
+                system=(b.get("system") or "?").upper(), io=io if io in IO_TYPES else None,
+                direction="in" if io in ("AI", "DI") else "out", signal="drawn box",
+                purpose=b.get("description", ""), path=" ← ".join(x for x in (tag, device) if x),
+                finals=[], count=max(1, int(b.get("count", 1) or 1)), source="drawn", page=page))
+
+    comparison = []
+    for page in sorted(drawn_pages):
+        for io in IO_TYPES:
+            d = sum(p["count"] for p in drawn if p["page"] == page and p["io"] == io)
+            i = sum(p["count"] for p in replaced if p["page"] == page and p["io"] == io)
+            if d or i:
+                comparison.append([page, io, d, i, i - d])
+
+    detail = []
+    for b in drawn:
+        keys = {k.upper() for k in (b["tag"], b["device"]) if k}
+        hit = next((p for p in replaced if p["page"] == b["page"] and keys & _tags_in(p["path"])), None)
+        detail.append([b["page"], b["io"], b["tag"], b["device"], b["count"], b["system"], b["purpose"],
+                       "also inferred" if hit else "drawn only (graph missed it)"])
+    for p in replaced:
+        if not any(b["page"] == p["page"] and ({k.upper() for k in (b["tag"], b["device"]) if k} & _tags_in(p["path"]))
+                   for b in drawn):
+            detail.append([p["page"], p["io"], "", g.label(p["field"]), 1, p["system"], p["path"],
+                           "inferred only (no box drawn)"])
+    detail.sort(key=lambda r: (r[0], r[7], r[1] or "", r[2]))
+    return kept + drawn, comparison, detail
+
+
+def build(graph_path: Path, out: Path, spare: float, io_boxes: Path | None = None) -> dict:
     g = Graph(json.loads(graph_path.read_text(encoding="utf-8")))
     points, review = classify_points(g)
-    rows = index_rows(g, points, review)
+    comparison, detail = [], []
+    if io_boxes:
+        points, comparison, detail = apply_io_boxes(g, points, load_io_boxes(io_boxes))
+    for p in points:
+        p.setdefault("count", 1)
+        p.setdefault("source", "inferred")
+        p.setdefault("page", g.first_page(p["field"]) if p.get("field") else None)
+        p.setdefault("label", g.label(p["field"]) if p.get("field") else "")
+    rows = index_rows(g, [p for p in points if p.get("field")], review)
 
     # pid-to-kg's own QA errors and warnings belong in the review list too
     for iss in g.data.get("issues", []):
@@ -470,7 +544,9 @@ def build(graph_path: Path, out: Path, spare: float) -> dict:
             seen.add(k); uniq.append(r)
     review = uniq
 
-    counts = Counter((p["system"], p["io"] or "?") for p in points)
+    counts = Counter()
+    for p in points:
+        counts[(p["system"], p["io"] or "?")] += p["count"]
     systems = sorted({s for s, _ in counts})
     types = ["AI", "AO", "DI", "DO"] + (["?"] if any(t == "?" for _, t in counts) else [])
 
@@ -502,12 +578,25 @@ def build(graph_path: Path, out: Path, spare: float) -> dict:
     ws.append([])
     ws.append(["I/O points"])
     ws.cell(ws.max_row, 1).font = Font(bold=True)
-    ws.append(["Field tag", "System", "I/O", "Direction", "Signal", "Purpose", "Path"])
+    ws.append(["Field tag", "System", "I/O", "Direction", "Signal", "Purpose", "Path", "Count", "Page", "Source"])
     for c in ws[ws.max_row]:
         c.fill, c.font = HEAD_FILL, HEAD_FONT
-    for p in sorted(points, key=lambda p: (p["system"], p["io"] or "?", g.label(p["field"]))):
-        ws.append([g.label(p["field"]), p["system"], p["io"] or "?", p["direction"], p["signal"], p["purpose"], p["path"]])
+    for p in sorted(points, key=lambda p: (p["system"], p["io"] or "?", p["label"])):
+        ws.append([p["label"], p["system"], p["io"] or "?", p["direction"], p["signal"], p["purpose"], p["path"],
+                   p["count"], p["page"], p["source"]])
     ws.column_dimensions["G"].width = 40
+
+    if io_boxes:
+        ws = wb.create_sheet("Drawn vs Inferred")
+        write_sheet(ws, ["Page", "I/O", "Boxes drawn", "Inferred from graph", "Difference"], comparison, [8, 8, 14, 20, 12])
+        ws.append([])
+        ws.append(["Page", "I/O", "Box tag", "Device", "Count", "System", "Description / path", "Status"])
+        for c in ws[ws.max_row]:
+            c.fill, c.font = HEAD_FILL, HEAD_FONT
+        for r in detail:
+            ws.append(r)
+        for col, w in zip("ABCDEFGH", (8, 8, 16, 16, 8, 18, 40, 28)):
+            ws.column_dimensions[col].width = w
 
     ws = wb.create_sheet("Loop List")
     loops = loop_rows(g)
@@ -525,7 +614,8 @@ def build(graph_path: Path, out: Path, spare: float) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out)
     return dict(out=str(out), instruments=len(rows), roles_read_from_tag=sum(r["role_source"] == "read from tag" for r in rows),
-                io_points=len(points),
+                io_points=sum(p["count"] for p in points),
+                pages_using_drawn_boxes=sorted({r[0] for r in comparison}),
                 io={f"{s} {t}": n for (s, t), n in sorted(counts.items())}, loops=len(loops), needs_review=len(review))
 
 
@@ -534,13 +624,19 @@ def main() -> int:
     ap.add_argument("kg", type=Path, help="pid-to-kg output directory (kg/) or graph.json")
     ap.add_argument("--out", type=Path, help="output .xlsx (default: <kg>/instrument_index.xlsx)")
     ap.add_argument("--spare", type=float, default=0.0, help="spare fraction to add in the summary, e.g. 0.2")
+    ap.add_argument("--io-boxes", type=Path,
+                    help="io_boxes.json listing the AI/AO/DI/DO boxes drawn on each page "
+                         "(default: <kg>/../io_boxes.json if it exists)")
     args = ap.parse_args()
     graph = args.kg / "graph.json" if args.kg.is_dir() else args.kg
     if not graph.exists():
         print(f"no graph.json at {graph}; run pid-to-kg first", file=sys.stderr)
         return 2
     out = args.out or graph.parent / "instrument_index.xlsx"
-    print(json.dumps(build(graph, out, args.spare), indent=2))
+    boxes = args.io_boxes
+    if boxes is None and (graph.parent.parent / "io_boxes.json").exists():
+        boxes = graph.parent.parent / "io_boxes.json"
+    print(json.dumps(build(graph, out, args.spare, boxes), indent=2))
     return 0
 
 

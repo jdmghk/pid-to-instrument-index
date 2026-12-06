@@ -20,11 +20,20 @@ whenever you report results.
 ## Workflow
 
 ```
+- [ ] 0. Boxes:   if the P&IDs draw AI/AO/DI/DO boxes, list them in work/<plant>/io_boxes.json
+                  (follow references/io_boxes.md)
 - [ ] 1. Build:   python <this skill>/scripts/build_index.py work/<plant>/kg [--spare 0.2]
 - [ ] 2. Review:  open the Needs Review tab; check every "check" row on the drawing
 - [ ] 3. Fix:     correct the extraction in pid-to-kg, rebuild the graph, then rebuild the index
 - [ ] 4. Report:  I/O counts per system, loop count, and what's still open
 ```
+
+### 0. Drawn I/O boxes
+Look at one P&ID page first. If it shows small boxes labelled AI, AO, DI or DO on
+panel or PLC lines, the designer has drawn the I/O. Read `references/io_boxes.md`
+and list every box in `work/<plant>/io_boxes.json`. The script picks the file up
+automatically and uses the boxes as the count on those pages. The **Drawn vs
+Inferred** tab then shows where the graph agreed and where it missed points.
 
 ### 2. Review
 Each Needs Review row gives the sheet, page and the item's bbox. Look at that
