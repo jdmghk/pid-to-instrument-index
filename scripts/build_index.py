@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -45,7 +46,61 @@ DISCRETE_FINALS = {"on_off_valve", "solenoid_valve", "motor_operated_valve"}
 INPUT_ANALOG_ROLES = {"transmitter", "element"}
 INPUT_DISCRETE_ROLES = {"switch", "hand_switch"}
 LOCAL_ONLY_ROLES = {"gauge", "indicator", "recorder", "totalizer", "alarm"}
+DRIVE_PREFIXES = ("VFD", "VSD", "ASD")   # drives drawn as tagged bubbles, e.g. VFD-040121
 LOW_CONFIDENCE = 0.7
+
+# ---------------------------------------------------------------- fallback ISA reading
+# pid-to-kg only accepts loop numbers of up to 5 digits with no dots. Many real
+# drawing sets use 6-digit (LT-040101) or dotted (FIT-100.002) numbers; those
+# instruments arrive with role "other" and no ISA letters. We read the letters
+# straight from the tag instead. The role logic mirrors pid-to-kg's isa.py (MIT).
+_LETTERS = re.compile(r"^(?:[0-9][0-9A-Z]*-)?(?P<letters>[A-Z]{1,6})[- ]?[A-Z]?\d")
+ISA_MEASURED = {
+    "A": "analysis", "B": "burner/flame", "C": "conductivity", "D": "density", "E": "voltage",
+    "F": "flow", "G": "gauging/position", "H": "hand", "I": "current", "J": "power", "K": "time",
+    "L": "level", "M": "moisture", "P": "pressure", "Q": "quantity", "R": "radiation",
+    "S": "speed/frequency", "T": "temperature", "U": "multivariable", "V": "vibration",
+    "W": "weight/force", "X": "unclassified", "Y": "event/state", "Z": "position",
+}
+ISA_VARIABLE_MODIFIERS = {"D": "differential", "F": "ratio", "J": "scan", "K": "rate of change",
+                          "Q": "integrate/totalize"}
+
+
+def _role_from_functions(fn: str) -> str:
+    if fn.endswith("V") or fn.endswith("Z"):
+        return "final_element"
+    for letter, role in (("Y", "relay"), ("C", "controller"), ("T", "transmitter"), ("S", "switch"),
+                         ("E", "element"), ("G", "gauge"), ("I", "indicator"), ("R", "recorder"),
+                         ("Q", "totalizer"), ("A", "alarm")):
+        if letter in fn:
+            return role
+    return "controller" if fn.endswith("K") else "other"
+
+
+def read_tag(tag: str):
+    """Return (letters, variable, role) read from a tag, or None if it has no ISA letters."""
+    if not tag:
+        return None
+    t = tag.upper().strip()
+    if t.startswith(DRIVE_PREFIXES):
+        return None
+    m = _LETTERS.match(t)
+    if not m:
+        return None
+    letters = m.group("letters")
+    first, rest = letters[0], letters[1:]
+    if first not in ISA_MEASURED:
+        return None
+    variable = ISA_MEASURED[first]
+    if rest and rest[0] in ISA_VARIABLE_MODIFIERS and len(rest) > 1:
+        variable = f"{ISA_VARIABLE_MODIFIERS[rest[0]]} {variable}"
+        rest = rest[1:]
+    if first in "XYZ" and len(rest) >= 2 and rest[-1] in "OC" and rest[-2] in "IS":
+        rest = rest[:-1]  # ZSO / ZSC open-closed state
+    role = _role_from_functions(rest)
+    if first == "H" and role in ("switch", "controller", "indicator", "other"):
+        role = "hand_switch"
+    return letters, variable, role
 
 
 class Graph:
@@ -68,7 +123,38 @@ class Graph:
         return "field"  # valves, equipment and pipes live in the field
 
     def role(self, nid: str) -> str:
-        return self.attr(nid, "role") or self.nodes[nid].get("kind") or "other"
+        role = self.attr(nid, "role") or self.nodes[nid].get("kind") or "other"
+        if role == "other" and self.nodes[nid]["type"] == "Instrument":
+            if self.is_drive(nid):
+                return "drive"
+            read = read_tag(self.nodes[nid].get("tag") or self.nodes[nid].get("label"))
+            if read:
+                return read[2]
+        return role
+
+    def letters(self, nid: str) -> str:
+        letters = self.attr(nid, "isa_letters")
+        if letters:
+            return letters
+        read = read_tag(self.nodes[nid].get("tag") or self.nodes[nid].get("label"))
+        return read[0] if read else ""
+
+    def variable(self, nid: str) -> str:
+        var = self.attr(nid, "variable")
+        if var:
+            return var
+        read = read_tag(self.nodes[nid].get("tag") or self.nodes[nid].get("label"))
+        return read[1] if read else ""
+
+    def read_from_tag(self, nid: str) -> bool:
+        """True when the role came from our fallback reading, not from pid-to-kg."""
+        return (self.attr(nid, "role") in (None, "other") and self.nodes[nid]["type"] == "Instrument"
+                and read_tag(self.nodes[nid].get("tag") or self.nodes[nid].get("label")) is not None)
+
+    def is_drive(self, nid: str) -> bool:
+        n = self.nodes[nid]
+        tag = (n.get("tag") or n.get("label") or "").upper()
+        return tag.startswith(DRIVE_PREFIXES) or (n.get("kind") or "") in ("vfd", "variable_frequency_drive")
 
     def edges_out(self, nid: str, etype: str):
         return [e for e in self.out[nid] if e["type"] == etype]
@@ -123,7 +209,7 @@ def final_elements_behind(g: Graph, nid: str, seen=None) -> list[str]:
     finals = []
     for e in g.edges_out(nid, "SIGNAL_TO") + g.edges_out(nid, "ACTUATES"):
         t = e["target"]
-        if g.nodes[t]["type"] in ("Component", "Equipment"):
+        if g.nodes[t]["type"] in ("Component", "Equipment") or g.is_drive(t):
             finals.append(t)
         elif g.role(t) == "relay":
             finals += final_elements_behind(g, t, seen)
@@ -161,17 +247,30 @@ def classify_points(g: Graph):
                                path=f"{g.label(a)} → {g.label(b)}", finals=[]))
         elif la in SYSTEM_LOCATIONS and lb in FIELD_LOCATIONS:        # output
             node = g.nodes[b]
-            finals = [b] if node["type"] in ("Component", "Equipment") else final_elements_behind(g, b)
+            if node["type"] in ("Component", "Equipment"):
+                finals = [b]
+            elif g.is_drive(b):
+                finals = [b] + final_elements_behind(g, b)  # show what the drive runs
+            else:
+                finals = final_elements_behind(g, b)
             kinds = {g.nodes[f].get("kind") for f in finals}
             io = None
             if kinds & ANALOG_FINALS:
                 io = "AO"
             elif kinds & DISCRETE_FINALS:
                 io = "DO"
-            elif any(g.nodes[f]["type"] == "Equipment" for f in finals):
-                letters = g.attr(a, "isa_letters") or ""
-                # A speed controller (SIC/SC) to a drive is a speed reference; trips and starts are discrete.
-                io = "AO" if letters.startswith("S") and purpose == "control" else "DO"
+            elif any(g.nodes[f]["type"] == "Equipment" or g.is_drive(f) for f in finals):
+                has_drive = any(g.is_drive(f) or "VFD" in str(g.attr(f, "driver") or "").upper()
+                                or "VSD" in str(g.attr(f, "driver") or "").upper() for f in finals)
+                is_speed = g.letters(a).startswith("S")
+                if purpose == "control" and (has_drive or is_speed):
+                    io = "AO"  # speed reference to a drive
+                else:
+                    io = "DO"  # start/stop or trip
+                    if purpose == "control" and g.role(a) == "controller":
+                        review.append(row_review(g, a, "check",
+                                                 f"controller output {g.label(a)} → {g.label(b)} goes to equipment with no "
+                                                 "drive drawn; counted as DO (start/stop). Check whether it is a speed reference (AO)"))
             elif purpose == "trip":
                 io = "DO"
             path = " → ".join([g.label(a), g.label(b)] + [g.label(f) for f in finals if f != b])
@@ -250,8 +349,9 @@ def index_rows(g: Graph, points: list[dict], review: list[dict]):
         rows.append(dict(
             tag=n["label"],
             item="Valve" if n["type"] == "Component" else "Instrument",
-            letters=g.attr(nid, "isa_letters") or "",
-            variable=g.attr(nid, "variable") or "",
+            letters=g.letters(nid),
+            variable=g.variable(nid),
+            role_source="read from tag" if g.read_from_tag(nid) else ("drive tag" if role == "drive" else "pid-to-kg"),
             role=role,
             location=loc,
             service=service(g, nid),
@@ -332,11 +432,12 @@ def build(graph_path: Path, out: Path, spare: float) -> dict:
     wb = Workbook()
     ws = wb.active; ws.title = "Instrument Index"
     write_sheet(ws, ["Tag", "Item", "ISA letters", "Variable", "Role", "Location", "Service", "Loop", "Loop type",
-                     "Signal", "I/O type", "System", "Fail position", "Sheet(s)", "Page", "Confidence"],
+                     "Signal", "I/O type", "System", "Fail position", "Sheet(s)", "Page", "Confidence", "Role source"],
                 [[r[k] for k in ("tag", "item", "letters", "variable", "role", "location", "service", "loop",
-                                 "loop_type", "signal", "io", "system", "fail", "sheets", "page", "confidence")]
+                                 "loop_type", "signal", "io", "system", "fail", "sheets", "page", "confidence",
+                                 "role_source")]
                  for r in rows],
-                [14, 11, 11, 16, 14, 12, 30, 12, 12, 11, 18, 10, 12, 14, 7, 11],
+                [14, 11, 11, 16, 14, 12, 30, 12, 12, 11, 18, 10, 12, 14, 7, 11, 14],
                 highlight=lambda r: r[10] in ("—",) or "?" in str(r[10]))
 
     ws = wb.create_sheet("IO Summary")
@@ -378,7 +479,8 @@ def build(graph_path: Path, out: Path, spare: float) -> dict:
 
     out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out)
-    return dict(out=str(out), instruments=len(rows), io_points=len(points),
+    return dict(out=str(out), instruments=len(rows), roles_read_from_tag=sum(r["role_source"] == "read from tag" for r in rows),
+                io_points=len(points),
                 io={f"{s} {t}": n for (s, t), n in sorted(counts.items())}, loops=len(loops), needs_review=len(review))
 
 

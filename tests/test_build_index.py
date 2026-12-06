@@ -1,8 +1,10 @@
 """Tests against a small hand-made graph in pid-to-kg's format.
 
 sample_graph.json follows pid-to-kg's two-sheet test plant (TK-100, P-101,
-FT-101/FIC-101/FY-101/FV-101, LT-200/LIC-200 cascade, SIC-101) plus a few extra
-items that exercise the DO, DI and review paths. It is not real pid-to-kg output.
+FT-101/FIC-101/FY-101/FV-101, LT-200/LIC-200 cascade, SIC-101) plus extra items
+that exercise the DO, DI and review paths, and Pahala-style tags with 6-digit or
+dotted loop numbers (LT-040101, FIT-100.002) that pid-to-kg leaves unparsed.
+It is not real pid-to-kg output.
 
 Run:  pytest tests/
 """
@@ -38,7 +40,7 @@ def index_row(wb, tag):
 
 def test_io_counts(tmp_path):
     summary, _ = run(tmp_path)
-    assert summary["io"] == {"DCS AI": 2, "DCS AO": 2, "DCS DI": 2, "DCS DO": 1}
+    assert summary["io"] == {"DCS AI": 3, "DCS AO": 3, "DCS DI": 3, "DCS DO": 2}
 
 
 def test_transmitter_is_ai(tmp_path):
@@ -78,10 +80,43 @@ def test_review_catches_problems(tmp_path):
 def test_spare_rounds_up_per_type(tmp_path):
     _, wb = run(tmp_path, spare=0.2)
     rows = list(wb["IO Summary"].iter_rows(values_only=True))
-    assert rows[1][0] == "DCS" and rows[1][-1] == 11   # 3 + 3 + 3 + 2
+    assert rows[1][0] == "DCS" and rows[1][-1] == 15   # 4 + 4 + 4 + 3
 
 
 def test_sample_is_valid_shape():
     g = json.loads(SAMPLE.read_text())
     ids = {n["id"] for n in g["nodes"]}
     assert all(e["source"] in ids and e["target"] in ids for e in g["edges"])
+
+
+def test_unparsed_tags_are_read_from_the_tag(tmp_path):
+    _, wb = run(tmp_path)
+    lt = index_row(wb, "LT-040101")
+    assert lt["Role"] == "transmitter" and lt["I/O type"] == "AI" and lt["Role source"] == "read from tag"
+    assert index_row(wb, "LSH-040103")["I/O type"] == "DI"
+    assert index_row(wb, "FIT-100.002")["ISA letters"] == "FIT"
+
+
+def test_controller_to_vfd_is_ao(tmp_path):
+    _, wb = run(tmp_path)
+    assert index_row(wb, "VFD-040121")["I/O type"] == "AO"
+
+
+def test_controller_to_pump_without_drive_is_flagged(tmp_path):
+    _, wb = run(tmp_path)
+    rows = [r for r in wb["Needs Review"].iter_rows(min_row=2, values_only=True) if r[0] == "LCH-001"]
+    assert rows and "no drive drawn" in rows[0][2]
+
+
+def test_parsed_fallback_tags_are_not_flagged_as_non_isa(tmp_path):
+    _, wb = run(tmp_path)
+    tags = {r[0] for r in wb["Needs Review"].iter_rows(min_row=2, values_only=True)
+            if "doesn't parse" in (r[2] or "")}
+    assert "LT-040101" not in tags
+
+
+def test_read_tag_handles_real_world_numbering():
+    assert build_index.read_tag("LIT-100.114A")[2] == "transmitter"
+    assert build_index.read_tag("LDAH-100.124")[1] == "differential level"
+    assert build_index.read_tag("ZSC-040101")[2] == "switch"
+    assert build_index.read_tag("VFD-040121") is None

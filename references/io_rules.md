@@ -39,10 +39,25 @@ The script follows the signal through relays (FY, XY…) to the final element:
 |---|---|
 | `control_valve` | AO |
 | `on_off_valve`, `solenoid_valve`, `motor_operated_valve` | DO |
-| equipment, from a speed controller (SIC/SC) with purpose `control` | AO (speed reference) |
+| a drive (tag starting VFD, VSD or ASD), or equipment with a VFD driver, purpose `control` | AO (speed reference) |
+| equipment, from a speed controller (SIC/SC), purpose `control` | AO (speed reference) |
+| equipment with no drive, from any other controller, purpose `control` | DO (start/stop) **and** a Needs Review row |
 | equipment, any other case (start/stop, trip) | DO |
 | no final element, purpose `trip` | DO |
 | anything else | `?` → Needs Review |
+
+## Tags pid-to-kg can't parse
+
+pid-to-kg only accepts loop numbers of up to 5 digits with no dots. Real drawing
+sets often use 6-digit numbers (`LT-040101`) or dotted ones (`FIT-100.002`,
+`LIT-100.114A`). pid-to-kg keeps those instruments but gives them role `other` and
+no ISA letters.
+
+When that happens, the script reads the ISA letters straight from the tag, using
+the same letter tables and role logic as pid-to-kg. The **Role source** column in
+the index says `read from tag` for these rows, so an engineer can see which roles
+came from the fallback. Tags that still don't parse (no ISA letters at all) go to
+Needs Review.
 
 ## Not I/O, but still in the index
 
