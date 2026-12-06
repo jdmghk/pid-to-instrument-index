@@ -64,6 +64,18 @@ Built on [pid-to-kg](https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph) by
 Scott Duncan (MIT). Test drawings from his
 [public chemical manufacturing datasets](https://github.com/ScottDuncanAI/public-chemical-manufacturing-datasets) list.
 
-## License
+## Validation: Pahala WWTP (17 P&ID sheets)
+
+Drawings: Pahala Wastewater Treatment Plant design/build P&IDs, prepared by Brown and Caldwell, published by the U.S. EPA (pages 9–25).
+
+| Result | Value |
+|---|---|
+| Instruments indexed | 181 (161 read from tags pid-to-kg couldn't parse: 6-digit / dotted loop numbers) |
+| I/O from drawn AI/AO/DI/DO boxes (pages 10–19) | 100: 15 AI, 7 AO, 56 DI, 22 DO |
+| I/O inferred on sheets without boxes (pages 9, 20–25) | 20, flagged for review |
+| Hand-checked sheets | 10, 11, 16, 22 and one of 14/18: all matched |
+| Page 10, graph alone vs drawn boxes | 9 of 21 → 21 of 21 |
+
+The output is a draft for an engineer to review, not a design deliverable.
 
 MIT
