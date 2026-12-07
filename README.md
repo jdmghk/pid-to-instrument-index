@@ -1,14 +1,25 @@
 # pid-to-instrument-index
 
-A Claude skill that drafts an **instrument index, I/O summary and loop list** (Excel)
-from P&IDs. It builds on [pid-to-kg](https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph)
-by Scott Duncan, which turns P&ID PDFs into a process knowledge graph.
+An agent skill that reads P&ID drawings and drafts the **instrument index**, **I/O list** and **loop list** as an Excel workbook. It works in Claude Code or Codex.
+
+It builds on [pid-to-kg](https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph) by Scott Duncan, which turns P&ID PDFs into a process knowledge graph.
 
 ```
 P&ID PDFs ──pid-to-kg──▶ graph.json ──pid-to-instrument-index──▶ instrument_index.xlsx
 ```
 
-The workbook has four tabs:
+> **This is a draft for an engineer to review, not a finished deliverable.** It counts only what is drawn on the P&IDs.
+
+## What it does
+
+Before a plant's control system can be designed, engineers list every instrument on the P&IDs and count every signal wire going into and out of the control system. This skill drafts that work:
+
+- **Reads every instrument tag**, including plant-specific numbering that pid-to-kg can't parse (6-digit or dotted loop numbers such as `LT-040101` or `FIT-100.002`).
+- **Counts the I/O per control system**: analog inputs (AI), analog outputs (AO), digital inputs (DI) and digital outputs (DO).
+- **Reads the I/O boxes** when the designer has drawn them (small AI/AO/DI/DO boxes on PLC or I/O cabinet lines), including `TYPICAL FOR N` brackets.
+- **Flags anything uncertain** in a review list, with the page and drawing region to check.
+
+## The workbook
 
 | Tab | What's in it |
 |---|---|
@@ -18,38 +29,38 @@ The workbook has four tabs:
 | Needs Review | Everything the rules couldn't classify, with the page and region to check |
 | Drawn vs Inferred | Only when `io_boxes.json` exists: the I/O boxes drawn on each page against what the graph implied |
 
-> **This is a draft for an engineer to review, not a finished deliverable.**
-> It counts only what is drawn on the P&IDs.
-
 ## Install
 
 1. Install and run [pid-to-kg](https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph) on your P&IDs first.
-2. Copy this folder to `~/.claude/skills/pid-to-instrument-index/`.
+2. Copy this folder to `~/.claude/skills/pid-to-instrument-index/` (Claude Code) or `~/.codex/skills/pid-to-instrument-index/` (Codex).
 3. `pip install -r scripts/requirements.txt`
 
 ## Use
 
-In Claude Code: *"Draft the instrument index for work/pahala."*
-
-Or directly:
+1. **Build the graph** with pid-to-kg, e.g. into `work/pahala/`.
+2. **If the P&IDs draw I/O boxes,** ask the agent to list them in `work/<plant>/io_boxes.json` by following [references/io_boxes.md](references/io_boxes.md).
+3. **Build the workbook**, either by asking the agent (*"Draft the instrument index for work/pahala."*) or directly:
 
 ```bash
 python scripts/build_index.py work/pahala/kg --spare 0.2
 ```
 
-## Drawn I/O boxes
-
-Some drawing sets draw every I/O point as a small AI/AO/DI/DO box. pid-to-kg doesn't
-capture those, so the skill has an extra step: the agent lists the boxes in
-`work/<plant>/io_boxes.json` ([references/io_boxes.md](references/io_boxes.md)), and
-the script counts them on those pages instead of inferring.
+The script picks up `io_boxes.json` automatically. On pages with drawn boxes, it counts the boxes. On other pages, it works out the I/O from the graph.
 
 ## How I/O is counted
 
-An I/O point is a drawn signal line that crosses between the field and a control
-system. Transmitters are AI, switches are DI, control valves are AO, on/off valves
-are DO. The full rules and known limits are in
-[references/io_rules.md](references/io_rules.md).
+On pages without drawn boxes, an I/O point is a drawn signal line that crosses between the field and a control system. Transmitters are AI, switches are DI, control valves and drive speed references are AO, and on/off valves and run commands are DO. One device counts as one wire, however many screen tags it feeds. The full rules and known limits are in [references/io_rules.md](references/io_rules.md).
+
+## Example: Pahala WWTP (17 P&ID sheets)
+
+Drawings: Pahala Wastewater Treatment Plant design/build P&IDs, prepared by Brown and Caldwell, published by the U.S. EPA (PDF pages 9–25).
+
+| Result | Value |
+|---|---|
+| Instruments indexed | 181 |
+| I/O from drawn boxes (pages 10–19) | 100: 15 AI, 7 AO, 56 DI, 22 DO |
+| I/O inferred on sheets without boxes (pages 9, 20–25) | 20, flagged for review |
+| Sheets checked by hand | 10, 11, 14, 16: every count matched; 22 confirmed to have no boxes |
 
 ## Tests
 
@@ -60,22 +71,8 @@ pytest tests/
 
 ## Credits
 
-Built on [pid-to-kg](https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph) by
-Scott Duncan (MIT). Test drawings from his
-[public chemical manufacturing datasets](https://github.com/ScottDuncanAI/public-chemical-manufacturing-datasets) list.
+Built on [pid-to-kg](https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph) by Scott Duncan (MIT). Test drawings from his [public chemical manufacturing datasets](https://github.com/ScottDuncanAI/public-chemical-manufacturing-datasets) list.
 
-## Validation: Pahala WWTP (17 P&ID sheets)
-
-Drawings: Pahala Wastewater Treatment Plant design/build P&IDs, prepared by Brown and Caldwell, published by the U.S. EPA (pages 9–25).
-
-| Result | Value |
-|---|---|
-| Instruments indexed | 181 (161 read from tags pid-to-kg couldn't parse: 6-digit / dotted loop numbers) |
-| I/O from drawn AI/AO/DI/DO boxes (pages 10–19) | 100: 15 AI, 7 AO, 56 DI, 22 DO |
-| I/O inferred on sheets without boxes (pages 9, 20–25) | 20, flagged for review |
-| Hand-checked sheets | 10, 11, 16, 22 and one of 14/18: all matched |
-| Page 10, graph alone vs drawn boxes | 9 of 21 → 21 of 21 |
-
-The output is a draft for an engineer to review, not a design deliverable.
+## License
 
 MIT
