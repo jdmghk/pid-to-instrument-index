@@ -32,8 +32,31 @@ Before a plant's control system can be designed, engineers list every instrument
 ## Install
 
 1. Install and run [pid-to-kg](https://github.com/ScottDuncanAI/PID-to-Knowledge-Graph) on your P&IDs first.
-2. Copy this folder to `~/.claude/skills/pid-to-instrument-index/` (Claude Code) or `~/.codex/skills/pid-to-instrument-index/` (Codex).
-3. `pip install -r scripts/requirements.txt`
+2. Install the skill using the instructions below.
+3. Install its Python dependency: `python3 -m pip install -r skills/pid-to-instrument-index/scripts/requirements.txt`
+
+## Install the skill
+
+### Claude Code
+
+For a local install, copy `skills/pid-to-instrument-index/` into
+`~/.claude/skills/pid-to-instrument-index/`. To install through Claude's plugin
+marketplace, add this repository as a marketplace and install the
+`pid-to-instrument-index` plugin.
+
+### Codex
+
+For this repository only, Codex can load the skill directly from
+`.agents/skills/pid-to-instrument-index/`. This repository currently has no
+repo-local Codex entry, so install it personally by copying
+`skills/pid-to-instrument-index/` into `~/.agents/skills/pid-to-instrument-index/`
+and restart Codex. This matches the standard Codex personal skill directory.
+
+The skill requires Python 3.10+ and `openpyxl`; install dependencies with:
+
+```bash
+python3 -m pip install -r skills/pid-to-instrument-index/scripts/requirements.txt
+```
 
 ## Use
 

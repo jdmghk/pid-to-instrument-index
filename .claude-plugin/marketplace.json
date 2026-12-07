@@ -1,0 +1,17 @@
+{
+  "name": "pid-to-instrument-index",
+  "owner": { "name": "Jacinth David" },
+  "metadata": {
+    "description": "Draft instrument indexes, I/O summaries and loop lists from P&ID knowledge graphs.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "pid-to-instrument-index",
+      "source": "./",
+      "description": "Draft instrument indexes, I/O summaries and loop lists from pid-to-kg graphs.",
+      "strict": false,
+      "skills": ["./skills/pid-to-instrument-index"]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "pid-to-instrument-index",
+  "description": "Draft instrument indexes, I/O summaries and loop lists from pid-to-kg graphs.",
+  "version": "0.1.0",
+  "author": { "name": "Jacinth David" },
+  "license": "MIT",
+  "keywords": ["P&ID", "instrument index", "I/O", "process engineering"]
+}
